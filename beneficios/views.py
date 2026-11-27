@@ -134,9 +134,16 @@ def vender_promocion(request):
         cp.save()
         messages.success(request, f"Promoción registrada con el código {cp.codigo}.")
         return redirect("beneficios:cliente_promocion", pk=cp.pk)
-    return render(request, "form.html", {"form": form, "titulo": "Registrar promoción adquirida", "boton": "Registrar",
-                                         "subtitulo": "Registro informativo: el pago se hace fuera del sistema.",
-                                         "volver": f"{reverse('beneficios:inicio')}?vista=promociones"})
+
+    return render(request, "form.html", {
+        "form": form,
+        "titulo": "Registrar compra de promoción",
+        "boton": "Registrar",
+        "subtitulo": "Registro informativo: el pago se hace fuera del sistema.",
+        "volver": f"{reverse('beneficios:inicio')}?vista=promociones",
+        "extra_url": reverse("beneficios:promocion_nueva"),
+        "extra_texto": "Crear nueva promoción",
+    })
 
 
 @privilegio_requerido(PRIV)

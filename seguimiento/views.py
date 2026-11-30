@@ -96,9 +96,9 @@ def valoraciones(request):
         if d["estado"]:
             qs = qs.filter(estado=d["estado"])
         if d["desde"]:
-            qs = qs.filter(fecha_programada__gte=d["desde"])
+            qs = qs.filter(fecha_programada__date__gte=d["desde"])
         if d["hasta"]:
-            qs = qs.filter(fecha_programada__lte=d["hasta"])
+            qs = qs.filter(fecha_programada__date__lte=d["hasta"])
     # RF-VS-14: promedio de calidad por peluquero (sobre las respondidas del filtro).
     promedios = (qs.filter(estado="respondida").values("peluquero__nombre", "peluquero__ap_paterno")
                  .annotate(promedio=Avg("calificacion"), n=Count("id")).order_by("-promedio"))

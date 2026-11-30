@@ -227,7 +227,7 @@ class FichaAtrasadaTests(Base):
         ficha.refresh_from_db()
         self.assertEqual(ficha.fecha_hora_termino, self.cuando + timedelta(minutes=45))
         # Las valoraciones de esa visita ya no se envían tarde
-        self.assertFalse(ficha.valoraciones.filter(fecha_programada__lt=timezone.localdate()).exists())
+        self.assertFalse(ficha.valoraciones.filter(fecha_programada__date__lt=timezone.localdate()).exists())
 
     def test_giftcard_queda_con_la_fecha_de_la_atencion(self):
         ficha = fs.abrir_ficha(self.admin, self.cliente, fecha_hora_inicio=self.cuando, motivo_atraso="Sin sistema")
@@ -389,7 +389,7 @@ class SeguimientoTests(Base):
         fs.terminar_servicio(d, self.pelu)
         fs.cerrar_ficha(ficha, self.pelu)
         v = ficha.valoraciones.get()
-        procesar_pendientes(hoy=timezone.localdate() + timedelta(days=1))
+        procesar_pendientes(ahora=timezone.now() + timedelta(hours=24))
         v.refresh_from_db()
         self.assertEqual(v.estado, "enviada")
         # Por ahora todo sale por correo, aunque el cliente tenga teléfono.
@@ -410,7 +410,7 @@ class SeguimientoTests(Base):
         fs.iniciar_servicio(d, self.pelu)
         fs.terminar_servicio(d, self.pelu)
         fs.cerrar_ficha(ficha, self.pelu)
-        procesar_pendientes(hoy=timezone.localdate() + timedelta(days=1))
+        procesar_pendientes(ahora=timezone.now() + timedelta(hours=24))
         self.assertEqual(ficha.valoraciones.get().estado, "error")
 
     def test_sin_duplicados(self):
@@ -690,7 +690,7 @@ class CorreoEstrellasTests(Base):
         fs.terminar_servicio(d, self.admin)
         fs.cerrar_ficha(ficha, self.admin)
         v = ficha.valoraciones.get()
-        procesar_pendientes(hoy=timezone.localdate() + timedelta(days=1))
+        procesar_pendientes(ahora=timezone.now() + timedelta(hours=24))
         correo = next(m for m in mail.outbox if v.token in m.body)
         html = correo.alternatives[0][0]
         for n in range(1, 6):

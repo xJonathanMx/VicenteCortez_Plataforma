@@ -120,7 +120,7 @@ def r_recordatorios(f):
 
 
 def r_valoraciones(f):
-    qs = Valoracion.objects.filter(fecha_programada__range=(f["desde"], f["hasta"]))
+    qs = Valoracion.objects.filter(fecha_programada__date__range=(f["desde"], f["hasta"]))
     if f.get("peluquero"):
         qs = qs.filter(peluquero=f["peluquero"])
     conteo = dict(qs.values_list("estado").annotate(n=Count("id")))

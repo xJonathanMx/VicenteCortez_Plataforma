@@ -306,7 +306,8 @@ class Command(BaseCommand):
             reglas = {d.servicio.tipo.seguimiento for d in dets}
             principal = next((d for d in dets if d.servicio.tipo.seguimiento == "tratamiento"),
                              next((d for d in dets if d.servicio.tipo.seguimiento == "corte"), dets[0]))
-            fecha = timezone.localtime(f.fecha_hora_termino).date()
+            termino = timezone.localtime(f.fecha_hora_termino)
+            fecha = termino.date()
             programadas = []
             if reglas & {"corte", "tratamiento"}:
                 programadas.append(("dia_siguiente", fecha + timedelta(days=1)))
@@ -319,8 +320,10 @@ class Command(BaseCommand):
             for tipo, prog in programadas:
                 if prog >= self.hoy:
                     continue
-                v = Valoracion(ficha=f, peluquero=principal.peluquero, tipo=tipo, fecha_programada=prog)
-                envio = self.momento(prog, 10, r.randint(0, 59))
+                # Igual que la plataforma: se envía a la hora en que terminó la atención (24 horas después).
+                v = Valoracion(ficha=f, peluquero=principal.peluquero, tipo=tipo,
+                               fecha_programada=self.momento(prog, termino.hour, termino.minute))
+                envio = v.fecha_programada + timedelta(minutes=r.randint(0, 14))
                 x = r.random()
                 destino = f.cliente.correo or f.cliente.telefono
                 if x < 0.04 or not f.cliente.correo:

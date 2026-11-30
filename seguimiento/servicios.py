@@ -9,7 +9,7 @@ import logging
 import re
 import urllib.error
 import urllib.request
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -44,8 +44,9 @@ def fin_de_mes(fecha):
 @transaction.atomic
 def programar_seguimiento(ficha):
     """
-    RF-VS-01 a RF-VS-04: corte -> 1 valoración (día siguiente);
-    tratamiento (o ficha mixta con al menos un tratamiento) -> 2 (día siguiente y fin de mes).
+    RF-VS-01 a RF-VS-04: corte -> 1 valoración (24 horas después del cierre);
+    tratamiento (o ficha mixta con al menos un tratamiento) -> 2 (24 horas después y fin de mes,
+    a la misma hora en que terminó la atención).
     También programa los recordatorios de renovación de cada servicio.
     """
     if not ficha.cliente_id or ficha.estado_id == "anulada":
@@ -53,23 +54,24 @@ def programar_seguimiento(ficha):
     servicios = list(ficha.servicios.select_related("servicio__tipo", "peluquero"))
     if not servicios:
         return []
-    fecha_atencion = timezone.localtime(ficha.fecha_hora_termino or ficha.fecha_hora_inicio).date()
+    termino = timezone.localtime(ficha.fecha_hora_termino or ficha.fecha_hora_inicio)
+    fecha_atencion = termino.date()
     reglas = {s.servicio.tipo.seguimiento for s in servicios}
     principal = next((s for s in servicios if s.servicio.tipo.seguimiento == "tratamiento"),
                      next((s for s in servicios if s.servicio.tipo.seguimiento == "corte"), servicios[0]))
 
     programadas = []
     if reglas & {"corte", "tratamiento"}:
-        programadas.append(("dia_siguiente", fecha_atencion + timedelta(days=1)))
+        programadas.append(("dia_siguiente", termino + timedelta(hours=24)))
     if "tratamiento" in reglas:
         cierre = fin_de_mes(fecha_atencion)
         if cierre <= fecha_atencion + timedelta(days=1):
             cierre = fin_de_mes(cierre + timedelta(days=1))
-        programadas.append(("fin_mes", cierre))
+        programadas.append(("fin_mes", timezone.make_aware(datetime.combine(cierre, termino.time().replace(tzinfo=None)))))
 
     # En una atención registrada con atraso, lo que ya debió enviarse no se envía tarde.
     hoy = timezone.localdate()
-    programadas = [(tipo, fecha) for tipo, fecha in programadas if fecha >= hoy]
+    programadas = [(tipo, fecha) for tipo, fecha in programadas if timezone.localtime(fecha).date() >= hoy]
     creadas = []
     for tipo, fecha in programadas:
         # RF-VS-11: la restricción única impide duplicados; get_or_create no reenvía.
@@ -250,11 +252,12 @@ def enviar_recordatorio(r):
     return _intentar(r, r.tipo, r.cliente, ctx, "enviado", "fallido", recordatorio=r)
 
 
-def procesar_pendientes(hoy=None):
-    """Una pasada completa del motor. Devuelve un resumen."""
+def procesar_pendientes(ahora=None):
+    """Una pasada completa del motor. Devuelve un resumen. `ahora` permite simular otro momento."""
     from core.models import ClientePromocion, Giftcard
 
-    hoy = hoy or timezone.localdate()
+    ahora = ahora or timezone.now()
+    hoy = timezone.localdate(ahora)
     resumen = {"valoraciones": 0, "recordatorios": 0, "fallidos": 0, "sin_respuesta": 0, "avisos_giftcard": 0}
 
     for g in Giftcard.objects.filter(estado__in=["vigente", "agotada"]):
@@ -263,7 +266,7 @@ def procesar_pendientes(hoy=None):
         p.actualizar_estado()
     resumen["avisos_giftcard"] = programar_avisos_giftcards(hoy)
 
-    for v in Valoracion.objects.filter(estado="pendiente", fecha_programada__lte=hoy,
+    for v in Valoracion.objects.filter(estado="pendiente", fecha_programada__lte=ahora,
                                        ficha__cliente__isnull=False).select_related("ficha__cliente", "peluquero"):
         ok = enviar_valoracion(v)
         resumen["valoraciones" if ok else "fallidos"] += 1
@@ -273,7 +276,7 @@ def procesar_pendientes(hoy=None):
         resumen["recordatorios" if ok else "fallidos"] += 1
 
     # RF-VS-10: sin respuesta tras el plazo.
-    limite = timezone.now() - timedelta(days=settings.VALORACION_PLAZO_DIAS)
+    limite = ahora - timedelta(days=settings.VALORACION_PLAZO_DIAS)
     resumen["sin_respuesta"] = Valoracion.objects.filter(estado="enviada", fecha_envio__lt=limite).update(
         estado="sin_respuesta")
     return resumen

@@ -82,6 +82,10 @@ DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = True
 
 AUTH_USER_MODEL = "core.Usuario"
 AUTHENTICATION_BACKENDS = ["core.backends.RunBackend"]
+# La sesión va en una cookie firmada con SECRET_KEY (no legible ni alterable por el usuario):
+# así cada página se ahorra una consulta a la base, que con Supabase es una ida y vuelta de red.
+SESSION_ENGINE = "django.contrib.sessions.backends.signed_cookies"
+SESSION_COOKIE_HTTPONLY = True
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "inicio"
 LOGOUT_REDIRECT_URL = "login"

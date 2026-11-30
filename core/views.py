@@ -6,7 +6,7 @@ from django.contrib.auth import update_session_auth_hash
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm
-from django.db import transaction
+from django.db import connection, transaction
 from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
@@ -60,6 +60,21 @@ class CambioClaveForm(Estilo, PasswordChangeForm):
     pass
 
 
+def _contar(**consultas):
+    """Cuenta varios querysets en una sola consulta (SELECT (SELECT COUNT(*) ...), ...).
+
+    Con Supabase cada consulta es una ida y vuelta de red, así que juntar los conteos ahorra tiempo de carga.
+    """
+    partes, params = [], []
+    for qs in consultas.values():
+        sql, p = qs.order_by().values("pk").query.sql_with_params()
+        partes.append(f"(SELECT COUNT(*) FROM ({sql}) AS t)")
+        params.extend(p)
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT " + ", ".join(partes), params)
+        return dict(zip(consultas, cursor.fetchone()))
+
+
 @login_required
 def inicio(request):
     u = request.user
@@ -83,15 +98,17 @@ def inicio(request):
         from core.models import ClientePromocion, Giftcard
         from core.models import Recordatorio, Valoracion
         limite = hoy + timedelta(days=settings.AVISO_VENCIMIENTO_DIAS)
-        en_curso = DetalleAtencionServicio.objects.filter(estado="en_proceso").select_related(
-            "servicio", "peluquero", "ficha__cliente")
+        en_curso = list(DetalleAtencionServicio.objects.filter(estado="en_proceso").select_related(
+            "servicio", "peluquero", "ficha__cliente"))
         ctx["resumen"] = {
-            "atenciones_hoy": FichaAtencion.objects.filter(fecha_hora_inicio__date=hoy).exclude(estado="anulada").count(),
-            "en_curso": en_curso.count(),
-            "por_validar": FichaAtencion.objects.filter(estado="cerrada").count(),
-            "valoraciones_pendientes": Valoracion.objects.filter(estado__in=["pendiente", "enviada"],
-                                                                 fecha_programada__lte=hoy).count(),
-            "recordatorios_hoy": Recordatorio.objects.filter(estado="pendiente", fecha_programada__lte=hoy).count(),
+            "en_curso": len(en_curso),
+            **_contar(
+                atenciones_hoy=FichaAtencion.objects.filter(fecha_hora_inicio__date=hoy).exclude(estado="anulada"),
+                por_validar=FichaAtencion.objects.filter(estado="cerrada"),
+                valoraciones_pendientes=Valoracion.objects.filter(estado__in=["pendiente", "enviada"],
+                                                                  fecha_programada__date__lte=hoy),
+                recordatorios_hoy=Recordatorio.objects.filter(estado="pendiente", fecha_programada__lte=hoy),
+            ),
         }
         ctx["excedidos"] = [d for d in en_curso if d.excedido]  # RF-ES-06
         ctx["fallidos"] = (list(Valoracion.objects.filter(estado="error").select_related("ficha__cliente")[:5])

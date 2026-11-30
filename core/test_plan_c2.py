@@ -157,25 +157,36 @@ class CP08ValoracionCorreoTests(Base):
         fs.cerrar_ficha(ficha, self.pelu)
         return ficha
 
-    def test_se_programa_para_el_dia_siguiente(self):
-        v = self.ficha_cerrada().valoraciones.get()
-        self.assertEqual(v.fecha_programada, timezone.localdate() + timedelta(days=1))
+    def test_se_programa_24_horas_despues_del_cierre(self):
+        ficha = self.ficha_cerrada()
+        v = ficha.valoraciones.get()
+        self.assertEqual(v.fecha_programada, ficha.fecha_hora_termino + timedelta(hours=24))
         self.assertEqual(v.estado, "pendiente")
+
+    def test_no_se_envia_antes_de_24_horas(self):
+        ficha = self.ficha_cerrada()
+        v = ficha.valoraciones.get()
+        procesar_pendientes(ahora=ficha.fecha_hora_termino + timedelta(hours=23, minutes=59))
+        v.refresh_from_db()
+        self.assertEqual(v.estado, "pendiente")
+        procesar_pendientes(ahora=ficha.fecha_hora_termino + timedelta(hours=24))
+        v.refresh_from_db()
+        self.assertEqual(v.estado, "enviada")
 
     def test_falla_smtp_reintenta_hasta_3_y_registra_error(self):
         self.assertEqual(settings.ENVIO_MAX_INTENTOS, 3)
         v = self.ficha_cerrada().valoraciones.get()
-        manana = timezone.localdate() + timedelta(days=1)
+        manana = timezone.now() + timedelta(hours=24)
         with mock.patch("seguimiento.servicios.EmailMultiAlternatives.send",
                         side_effect=ConnectionRefusedError("servidor caído")):
             for intento in (1, 2):
-                procesar_pendientes(hoy=manana)
+                procesar_pendientes(ahora=manana)
                 v.refresh_from_db()
                 self.assertEqual((v.estado, v.intentos), ("pendiente", intento))
-            procesar_pendientes(hoy=manana)
+            procesar_pendientes(ahora=manana)
             v.refresh_from_db()
             self.assertEqual((v.estado, v.intentos), ("error", 3))
-            procesar_pendientes(hoy=manana)  # no hay un cuarto intento
+            procesar_pendientes(ahora=manana)  # no hay un cuarto intento
         v.refresh_from_db()
         self.assertEqual(v.intentos, 3)
         self.assertIn("Fallo SMTP", v.ultimo_error)
@@ -185,10 +196,10 @@ class CP08ValoracionCorreoTests(Base):
 
     def test_falla_y_luego_se_envia(self):
         v = self.ficha_cerrada().valoraciones.get()
-        manana = timezone.localdate() + timedelta(days=1)
+        manana = timezone.now() + timedelta(hours=24)
         with mock.patch("seguimiento.servicios.EmailMultiAlternatives.send", side_effect=OSError("timeout")):
-            procesar_pendientes(hoy=manana)
-        procesar_pendientes(hoy=manana)
+            procesar_pendientes(ahora=manana)
+        procesar_pendientes(ahora=manana)
         v.refresh_from_db()
         self.assertEqual((v.estado, v.intentos, v.ultimo_error), ("enviada", 2, ""))
 

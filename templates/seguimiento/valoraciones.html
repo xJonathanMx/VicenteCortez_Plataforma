@@ -34,7 +34,7 @@
 <div class="tarjeta"><div class="tabla-scroll"><table class="tabla apilable">
   <thead><tr><th>Programada</th><th>Cliente</th><th>Peluquero</th><th>Tipo</th><th>Estado</th><th>Respuesta</th><th></th></tr></thead>
   <tbody>{% for v in valoraciones %}<tr>
-    <td data-label="Programada">{{ v.fecha_programada|date:"d-m-Y" }}</td>
+    <td data-label="Programada">{{ v.fecha_programada|date:"d-m-Y H:i" }}</td>
     <td data-label="Cliente"><a href="{% url 'fichas:detalle' v.ficha_id %}">{{ v.ficha.nombre_cliente }}</a></td>
     <td data-label="Peluquero">{{ v.peluquero.nombre_corto }}</td>
     <td data-label="Tipo">{{ v.get_tipo_display }}</td>

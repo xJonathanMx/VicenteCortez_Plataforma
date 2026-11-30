@@ -307,7 +307,7 @@
     {% for v in valoraciones %}
       <div class="hundido mb-2 small">
         <div class="d-flex justify-content-between gap-2"><strong>{{ v.get_tipo_display }}</strong><span class="estado {{ v.estado|clase_estado }}">{{ v.get_estado_display }}</span></div>
-        <div class="text-apagado">Programada {{ v.fecha_programada|date:"d-m-Y" }}{% if v.fecha_envio %}; enviada {{ v.fecha_envio|date:"d-m-Y H:i" }}{% endif %}</div>
+        <div class="text-apagado">Programada {{ v.fecha_programada|date:"d-m-Y H:i" }}{% if v.fecha_envio %}; enviada {{ v.fecha_envio|date:"d-m-Y H:i" }}{% endif %}</div>
         {% if v.estado == "respondida" %}<div class="mt-1"><strong>{{ v.calificacion }}/5</strong> el {{ v.fecha_respuesta|date:"d-m-Y" }}{% if v.respuesta %}: «{{ v.respuesta }}»{% endif %}</div>{% endif %}
         {% if v.ultimo_error %}<div class="text-danger">{{ v.ultimo_error }}</div>{% endif %}
       </div>

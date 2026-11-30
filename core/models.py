@@ -776,7 +776,8 @@ class Valoracion(models.Model):
                               db_column="id_ficha")
     peluquero = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="valoraciones")
     tipo = models.CharField(max_length=15, choices=TIPOS)
-    fecha_programada = models.DateField("fecha programada")
+    # Fecha y hora desde la que se puede enviar: la de "día siguiente" sale 24 horas después del cierre.
+    fecha_programada = models.DateTimeField("fecha programada")
     estado = models.CharField(max_length=15, choices=ESTADOS, default="pendiente", db_column="estado_recibida")
     token = models.CharField(max_length=40, unique=True, default=nuevo_token)
     fecha_envio = models.DateTimeField(null=True, blank=True)

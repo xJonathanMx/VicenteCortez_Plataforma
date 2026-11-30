@@ -150,6 +150,7 @@ urlpatterns = [
     path("", RedirectView.as_view(pattern_name="inicio", permanent=False)),
     # Acceso y contraseña
     path("ingresar/", core.Login.as_view(), name="login"),
+    path("ingresar/rapido/<str:rol>/", core.ingreso_rapido, name="ingreso_rapido"),  # PROVISIONAL
     path("salir/", auth_views.LogoutView.as_view(), name="logout"),
     path("recuperar/", auth_views.PasswordResetView.as_view(form_class=RecuperarForm), name="password_reset"),
     path("recuperar/enviado/", auth_views.PasswordResetDoneView.as_view(), name="password_reset_done"),

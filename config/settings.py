@@ -137,6 +137,9 @@ SITIO_URL = os.getenv("SITIO_URL", "http://127.0.0.1:8000")
 VALORACION_PLAZO_DIAS = int(os.getenv("VALORACION_PLAZO_DIAS", "7"))     # RF-VS-10
 ENVIO_MAX_INTENTOS = int(os.getenv("ENVIO_MAX_INTENTOS", "3"))           # RNF Confiabilidad-02
 AVISO_VENCIMIENTO_DIAS = int(os.getenv("AVISO_VENCIMIENTO_DIAS", "15"))  # RF-GC-16 / RF-PA-02
+# PROVISIONAL (presentación): botones de ingreso rápido por rol en el login. Activo en desarrollo;
+# en un servidor público solo si INGRESO_RAPIDO=1. Quitar antes de producción.
+INGRESO_RAPIDO = env_bool("INGRESO_RAPIDO", DEBUG)
 
 # RNF Seguridad-04: HTTPS obligatorio fuera de desarrollo.
 # Solo para probar en local sin certificado (p. ej. Docker en localhost) se usa SECURE_SSL_REDIRECT=False:

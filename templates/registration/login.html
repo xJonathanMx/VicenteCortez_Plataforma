@@ -12,4 +12,16 @@
   <button class="btn btn-negro btn-tactil mt-4" type="submit">Ingresar</button>
   <p class="text-center mt-3 mb-0"><a class="text-apagado" href="{% url 'password_reset' %}">Olvidé mi contraseña</a></p>
 </form>
+
+{# PROVISIONAL (presentación): ingreso rápido por rol. Quitar antes de producción. #}
+{% if ingreso_rapido %}
+<div class="mt-4 pt-3 border-top">
+  <p class="text-center text-apagado small mb-2">Ingreso rápido (presentación)</p>
+  <div class="d-flex gap-2">
+    <form method="post" action="{% url 'ingreso_rapido' 'administrador' %}" class="flex-fill">{% csrf_token %}<button class="btn btn-outline-dark w-100" type="submit">Administrador</button></form>
+    <form method="post" action="{% url 'ingreso_rapido' 'recepcion' %}" class="flex-fill">{% csrf_token %}<button class="btn btn-outline-dark w-100" type="submit">Recepción</button></form>
+    <form method="post" action="{% url 'ingreso_rapido' 'peluquero' %}" class="flex-fill">{% csrf_token %}<button class="btn btn-outline-dark w-100" type="submit">Peluquero</button></form>
+  </div>
+</div>
+{% endif %}
 {% endblock %}

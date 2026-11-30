@@ -30,6 +30,31 @@ class Login(auth_views.LoginView):
     authentication_form = LoginForm
     redirect_authenticated_user = True
 
+    def get_context_data(self, **kwargs):
+        ctx = super().get_context_data(**kwargs)
+        ctx["ingreso_rapido"] = settings.INGRESO_RAPIDO
+        return ctx
+
+
+# PROVISIONAL (presentación): entra como el primer usuario activo del rol elegido. Quitar antes de producción.
+ROLES_INGRESO_RAPIDO = ("administrador", "recepcion", "peluquero")
+
+
+@require_POST
+def ingreso_rapido(request, rol):
+    from django.contrib.auth import login
+    if not settings.INGRESO_RAPIDO or rol not in ROLES_INGRESO_RAPIDO:
+        raise Http404
+    candidatos = Usuario.objects.filter(is_active=True, roles__codigo=rol).distinct().order_by("pk")
+    # Para recepción/peluquero se prefiere alguien que no sea además administrador, así se ve la vista real del rol.
+    usuario = (candidatos.exclude(roles__codigo="administrador").first() if rol != "administrador" else None) \
+        or candidatos.first()
+    if not usuario:
+        messages.error(request, "No hay un usuario activo con ese rol.")
+        return redirect("login")
+    login(request, usuario, backend=settings.AUTHENTICATION_BACKENDS[0])
+    return redirect(settings.LOGIN_REDIRECT_URL)
+
 
 class CambioClaveForm(Estilo, PasswordChangeForm):
     pass

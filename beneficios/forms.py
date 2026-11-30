@@ -12,6 +12,13 @@ from fichas.forms import ClienteRunField
 FECHA = {"widget": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")}
 
 
+def etiqueta_promocion(p):
+    """Texto de cada opción del desplegable: nombre, servicios que incluye y precio."""
+    servicios = ", ".join(f"{s.cantidad_total}× {s.servicio.nombre}" for s in p.servicios.all())
+    precio = f"{int(p.precio):,}".replace(",", ".")
+    return f"{p.nombre} · {servicios} · ${precio}"
+
+
 class GiftcardForm(ModelFormEstilo):
     beneficiario = ClienteRunField(label="RUN del beneficiario")
     comprador = ClienteRunField(label="RUN de quien la compra", required=False,
@@ -83,7 +90,8 @@ class VentaPromocionForm(ModelFormEstilo):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["promocion"].queryset = Promocion.objects.filter(activo=True)
+        self.fields["promocion"].queryset = Promocion.objects.filter(activo=True).prefetch_related("servicios__servicio")
+        self.fields["promocion"].label_from_instance = etiqueta_promocion
         self.order_fields(["promocion", "comprador", "beneficiario", "fecha_compra", "fecha_vencimiento"])
         self.fields["fecha_vencimiento"].initial = timezone.localdate() + timedelta(days=90)
         for n in self.fields:

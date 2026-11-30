@@ -39,3 +39,5 @@ package-lock.json
 .DS_Store
 
 enviar_correos.bat
+# Respaldos locales de la base
+respaldos_db/

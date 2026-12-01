@@ -148,6 +148,7 @@ urls_reportes = [
 # ============================================================================
 urlpatterns = [
     path("", RedirectView.as_view(pattern_name="inicio", permanent=False)),
+    path("__debug__/", include("debug_toolbar.urls")),
     # Acceso y contraseña
     path("ingresar/", core.Login.as_view(), name="login"),
     path("ingresar/rapido/<str:rol>/", core.ingreso_rapido, name="ingreso_rapido"),  # PROVISIONAL

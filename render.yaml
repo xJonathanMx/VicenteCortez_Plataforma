@@ -1,0 +1,60 @@
+# Despliegue en Render (Blueprint). Ver docs/DESPLIEGUE_RENDER.md.
+#
+#   fdvc-web     -> la plataforma (Django + Gunicorn), plan Starter: siempre encendida
+#                   y con salida SMTP habilitada (el plan Free bloquea los puertos 465 y 587).
+#   fdvc-envios  -> cron cada 15 minutos: valoraciones y recordatorios (procesar_envios).
+#
+# Ambos usan la misma imagen (Dockerfile) y la misma SECRET_KEY: con ella se cifra
+# la contraseña del correo, así que el cron debe poder descifrarla.
+
+envVarGroups:
+  - name: fdvc-comun
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true      # Render genera una clave aleatoria una sola vez
+      - key: DEBUG
+        value: "False"
+      - key: DB_SSL
+        value: "True"
+      - key: CANALES_ENVIO
+        value: email
+      - key: VALORACION_PLAZO_DIAS
+        value: "7"
+      - key: ENVIO_MAX_INTENTOS
+        value: "3"
+      - key: AVISO_VENCIMIENTO_DIAS
+        value: "15"
+
+services:
+  - type: web
+    name: fdvc-web
+    runtime: docker
+    plan: starter
+    region: virginia             # la región de Render más cercana a Supabase sa-east-1 (São Paulo)
+    healthCheckPath: /ingresar/
+    envVars:
+      - fromGroup: fdvc-comun
+      - key: DATABASE_URL        # se pide al crear el Blueprint (URI de Supabase o de Render Postgres)
+        sync: false
+      - key: ALLOWED_HOSTS       # ej. fichas.vicentecortez.cl (xxx.onrender.com se agrega solo)
+        sync: false
+      - key: CSRF_TRUSTED_ORIGINS  # ej. https://fichas.vicentecortez.cl
+        sync: false
+      - key: SITIO_URL           # ej. https://fichas.vicentecortez.cl (enlaces de los correos)
+        sync: false
+      - key: WEB_CONCURRENCY
+        value: "2"
+
+  - type: cron
+    name: fdvc-envios
+    runtime: docker
+    plan: starter
+    region: virginia
+    schedule: "*/15 * * * *"     # cada 15 minutos (hora UTC, no importa para este intervalo)
+    dockerCommand: python manage.py procesar_envios
+    envVars:
+      - fromGroup: fdvc-comun
+      - key: DATABASE_URL
+        sync: false
+      - key: SITIO_URL
+        sync: false

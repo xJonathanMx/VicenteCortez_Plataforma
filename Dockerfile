@@ -30,4 +30,6 @@ USER appuser
 EXPOSE 8000
 
 # 7. Al arrancar: aplica migraciones pendientes y levanta Gunicorn (servidor de producción).
-CMD ["sh", "-c", "python manage.py migrate --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 3 --timeout 60 --access-logfile -"]
+#    PORT lo define Render (10000); con Docker Compose queda en 8000.
+#    WEB_CONCURRENCY = número de procesos de Gunicorn (2 alcanza para el plan Starter de 512 MB).
+CMD ["sh", "-c", "python manage.py migrate --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:${PORT:-8000} --workers ${WEB_CONCURRENCY:-3} --timeout 60 --access-logfile -"]

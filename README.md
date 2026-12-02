@@ -37,7 +37,7 @@ Docentes: Mabel Herrera y Juan Pablo Mellado.
 | Servidor web        | Gunicorn 23 + WhiteNoise (archivos estáticos)                |
 | Correo              | SMTP (Gmail u Outlook, configurable desde la plataforma)     |
 | Reportes            | openpyxl (Excel) y ReportLab (PDF)                           |
-| Despliegue          | Docker y Docker Compose                                      |
+| Despliegue          | Docker y Docker Compose; Render (`render.yaml`)              |
 | Pruebas             | Django TestCase (109 pruebas)                                |
 
 ## Arquitectura
@@ -248,6 +248,8 @@ docker compose down -v                 # apagar y BORRAR la base local
 Para usar **Supabase** en vez del Postgres local, define `DATABASE_URL` y `DB_SSL=True` en el `.env`. Ojo: debe ir la misma `SECRET_KEY` con la que se guardó la contraseña del correo.
 
 Para producción: `DEBUG=False`, `SECURE_SSL_REDIRECT=True`, el dominio en `ALLOWED_HOSTS` y `CSRF_TRUSTED_ORIGINS`, y un proxy con certificado HTTPS delante del puerto 8000.
+
+**Publicar en Render con dominio propio:** ver [docs/DESPLIEGUE_RENDER.md](docs/DESPLIEGUE_RENDER.md).
 
 ## Puesta en marcha sin Docker (local)
 

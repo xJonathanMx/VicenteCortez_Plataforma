@@ -23,6 +23,13 @@ DEBUG = env_bool("DEBUG", True)
 ALLOWED_HOSTS = [h.strip() for h in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if h.strip()]
 CSRF_TRUSTED_ORIGINS = [o.strip() for o in os.getenv("CSRF_TRUSTED_ORIGINS", "").split(",") if o.strip()]
 
+# Render entrega la dirección pública del servicio (xxx.onrender.com) en esta variable:
+# se agrega sola para que la plataforma funcione antes de conectar el dominio propio.
+RENDER_HOST = os.getenv("RENDER_EXTERNAL_HOSTNAME", "")
+if RENDER_HOST:
+    ALLOWED_HOSTS.append(RENDER_HOST)
+    CSRF_TRUSTED_ORIGINS.append(f"https://{RENDER_HOST}")
+
 INSTALLED_APPS = [
     # Una sola app con TODOS los modelos (core/models.py) y una sola migración.
     # Las carpetas clientes/, catalogo/, fichas/, seguimiento/, metas/, beneficios/
@@ -36,7 +43,6 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "django.contrib.humanize",
-    "debug_toolbar",
 ]
 
 MIDDLEWARE = [
@@ -48,8 +54,18 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
-    "debug_toolbar.middleware.DebugToolbarMiddleware",
 ]
+
+# Django Debug Toolbar: solo en desarrollo y si está instalado (pip install django-debug-toolbar).
+# No va en requirements.txt: en producción (Render/Docker) no se instala ni se carga.
+try:
+    import debug_toolbar  # noqa: F401
+    DEBUG_TOOLBAR = DEBUG
+except ImportError:
+    DEBUG_TOOLBAR = False
+if DEBUG_TOOLBAR:
+    INSTALLED_APPS.append("debug_toolbar")
+    MIDDLEWARE.append("debug_toolbar.middleware.DebugToolbarMiddleware")
 
 ROOT_URLCONF = "config.urls"
 
@@ -167,6 +183,5 @@ LOGGING = {
 # Los comentarios de tablas/columnas se aplican en Postgres (Supabase); SQLite no los soporta.
 SILENCED_SYSTEM_CHECKS = ["fields.W163", "models.W046"]
 
-
-#Modificación benja 
+# Debug Toolbar solo se muestra a peticiones desde este computador.
 INTERNAL_IPS = ["127.0.0.1"]

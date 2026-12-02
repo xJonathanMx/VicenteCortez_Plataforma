@@ -5,6 +5,7 @@ Cada sección mantiene su "namespace" (core:, clientes:, fichas:...) para que
 los {% url 'fichas:detalle' ... %} de las plantillas y los reverse() del código
 sigan funcionando igual que antes.
 """
+from django.conf import settings
 from django.contrib import admin
 from django.contrib.auth import views as auth_views
 from django.urls import include, path
@@ -148,7 +149,6 @@ urls_reportes = [
 # ============================================================================
 urlpatterns = [
     path("", RedirectView.as_view(pattern_name="inicio", permanent=False)),
-    path("__debug__/", include("debug_toolbar.urls")),
     # Acceso y contraseña
     path("ingresar/", core.Login.as_view(), name="login"),
     path("ingresar/rapido/<str:rol>/", core.ingreso_rapido, name="ingreso_rapido"),  # PROVISIONAL
@@ -173,3 +173,6 @@ urlpatterns = [
     path("valorar/<str:token>/", seguimiento.valorar_publico, name="valorar"),
     path("admin-django/", admin.site.urls),
 ]
+
+if settings.DEBUG_TOOLBAR:
+    urlpatterns.append(path("__debug__/", include("debug_toolbar.urls")))

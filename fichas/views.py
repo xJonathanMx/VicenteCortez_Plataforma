@@ -204,7 +204,7 @@ def _con_aviso(servicios):
 
 
 def _tiempo_form(d, data=None):
-    """Formulario de registro manual, sugiriendo el inicio real (si se inició) y la duración estimada."""
+    """Formulario de registro manual: sugiere el inicio real (si se inició) y el término según el tiempo estimado."""
     estimado = d.servicio.tiempo_estimado
     if d.hora_inicio:
         inicio = d.hora_inicio
@@ -212,9 +212,9 @@ def _tiempo_form(d, data=None):
         inicio = d.ficha.fecha_hora_inicio
     else:
         inicio = timezone.now() - timedelta(minutes=estimado)
+    inicio = timezone.localtime(inicio).replace(second=0, microsecond=0)
     return TiempoManualForm(data, prefix=f"t{d.pk}", initial={
-        "hora_inicio": timezone.localtime(inicio).replace(second=0, microsecond=0),
-        "horas": estimado // 60, "minutos": estimado % 60})
+        "hora_inicio": inicio, "hora_termino": (inicio + timedelta(minutes=estimado)).time()})
 
 
 def _detalle(request, pk):
@@ -266,8 +266,10 @@ def tiempo_manual(request, pk):
     if form.is_valid():
         c = form.cleaned_data
         try:
-            fs.registrar_tiempo_manual(d, request.user, c["hora_inicio"], c["duracion"], c["motivo"])
-            messages.success(request, f"{d.servicio.nombre} registrado a mano: duró {c['horas']} h {c['minutos']:02d} min.")
+            fs.registrar_tiempo_manual(d, request.user, c["hora_inicio"], c["termino"], c["motivo"])
+            messages.success(request, f"{d.servicio.nombre} registrado a mano: de "
+                                      f"{timezone.localtime(c['hora_inicio']):%H:%M} a {c['termino']:%H:%M} "
+                                      f"({d.duracion_min} min).")
             if d.ficha.todos_terminados:
                 messages.info(request, "Todos los servicios están terminados: ya puedes cerrar la ficha.")
             return redirect(f"{reverse('fichas:detalle', args=[d.ficha_id])}#s{d.pk}")

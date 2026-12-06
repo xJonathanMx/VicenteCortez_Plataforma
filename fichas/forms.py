@@ -135,28 +135,31 @@ class FichaNotasForm(ModelFormEstilo):
 
 class TiempoManualForm(FormEstilo):
     """Para cuando el tiempo no se pudo marcar en vivo (ej. se cortó la luz)."""
-    hora_inicio = forms.DateTimeField(label="Empezó a las", widget=forms.DateTimeInput(
+    hora_inicio = forms.DateTimeField(label="Empezó (fecha y hora)", widget=forms.DateTimeInput(
         attrs={"type": "datetime-local"}, format="%Y-%m-%dT%H:%M"), input_formats=["%Y-%m-%dT%H:%M"])
-    horas = forms.IntegerField(label="Duró (horas)", min_value=0, max_value=12, initial=0,
-                               widget=forms.NumberInput(attrs={"inputmode": "numeric"}))
-    minutos = forms.IntegerField(label="y minutos", min_value=0, max_value=59, initial=0,
-                                 widget=forms.NumberInput(attrs={"inputmode": "numeric", "step": 5}))
+    hora_termino = forms.TimeField(label="Terminó a las", input_formats=["%H:%M"],
+                                   widget=forms.TimeInput(attrs={"type": "time"}, format="%H:%M"),
+                                   help_text="El mismo día en que empezó.")
     motivo = forms.CharField(label="Motivo", max_length=200,
                              widget=forms.TextInput(attrs={"placeholder": "Ej. se cortó la luz"}))
     error_envio = ""  # aviso junto al botón cuando no se pudo guardar
 
     @property
     def columnas(self):
-        anchos = {"hora_inicio": "col-12 col-md-4", "horas": "col-6 col-md-2", "minutos": "col-6 col-md-2",
-                  "motivo": "col-12 col-md-4"}
+        anchos = {"hora_inicio": "col-12 col-md-4", "hora_termino": "col-12 col-md-3", "motivo": "col-12 col-md-5"}
         return [(self[n], a) for n, a in anchos.items()]
 
     def clean(self):
+        """Arma la fecha y hora de término con el día del inicio (como se anota en papel: inicio y término)."""
         d = super().clean()
         if not self.errors:
-            d["duracion"] = d["horas"] * 60 + d["minutos"]
-            if d["duracion"] < 1:
-                self.add_error("minutos", "Indica cuánto duró el servicio.")
+            inicio = timezone.localtime(d["hora_inicio"])
+            termino = inicio.replace(hour=d["hora_termino"].hour, minute=d["hora_termino"].minute,
+                                     second=0, microsecond=0)
+            if termino <= inicio:
+                self.add_error("hora_termino", "Debe ser posterior a la hora de inicio.")
+            else:
+                d["termino"] = termino
         return d
 
 

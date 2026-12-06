@@ -3,8 +3,6 @@ Reglas de negocio de las fichas de atención y la ejecución de servicios.
 Las vistas solo llaman a estas funciones; así las reglas se cumplen igual
 desde cualquier pantalla.
 """
-from datetime import timedelta
-
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.forms.models import model_to_dict
@@ -183,10 +181,10 @@ def terminar_servicio(detalle, usuario):
 
 
 @transaction.atomic
-def registrar_tiempo_manual(detalle, usuario, hora_inicio, minutos, motivo):
-    """RF-ES-05: registra a mano el inicio y la duración cuando no se pudo marcar en vivo
-    (ej. se cortó la luz). Sirve para servicios pendientes o en proceso y los deja terminados.
-    Queda marcado como manual, con el motivo y quién lo registró."""
+def registrar_tiempo_manual(detalle, usuario, hora_inicio, termino, motivo):
+    """RF-ES-05: registra a mano la hora de inicio y de término cuando no se pudo marcar en vivo
+    (ej. se cortó la luz y se anotó en papel). Sirve para servicios pendientes o en proceso y los
+    deja terminados. Queda marcado como manual, con el motivo y quién lo registró."""
     _puede_operar(detalle, usuario)
     if not detalle.ficha.editable:
         raise ValidationError("La ficha está cerrada.")
@@ -194,11 +192,10 @@ def registrar_tiempo_manual(detalle, usuario, hora_inicio, minutos, motivo):
         raise ValidationError("Este servicio ya está terminado.")
     if not motivo.strip():
         raise ValidationError("Indica el motivo del registro manual.")
-    if minutos < 1:
-        raise ValidationError("Indica cuánto duró el servicio.")
-    termino = hora_inicio + timedelta(minutes=minutos)
+    if termino <= hora_inicio:
+        raise ValidationError("La hora de término debe ser posterior a la de inicio.")
     if termino > timezone.now():
-        raise ValidationError("Según esa hora y duración, el servicio todavía no termina. Revisa los datos.")
+        raise ValidationError("La hora de término no puede ser futura. Revisa los datos.")
     ficha = detalle.ficha
     if ficha.registro_atrasado:
         dia = timezone.localtime(ficha.fecha_hora_inicio)

@@ -154,13 +154,17 @@ class TiempoManualTests(Base):
     def test_peluquero_registra_a_mano_un_servicio_pendiente(self):
         d = self.nuevo_servicio()
         self.entrar(self.pelu)
-        inicio = timezone.localtime() - timedelta(hours=3)
+        inicio = (timezone.localtime() - timedelta(hours=3)).replace(hour=10, minute=15)
+        if inicio > timezone.localtime() - timedelta(hours=2):  # que el término (11:45) ya haya pasado
+            inicio -= timedelta(days=1)
         p = f"t{d.pk}-"
         self.client.post(reverse("fichas:tiempo_manual", args=[d.pk]), {
-            p + "hora_inicio": inicio.strftime("%Y-%m-%dT%H:%M"), p + "horas": 1, p + "minutos": 30,
+            p + "hora_inicio": inicio.strftime("%Y-%m-%dT%H:%M"), p + "hora_termino": "11:45",
             p + "motivo": "Se cortó la luz"})
         d.refresh_from_db()
         self.assertEqual((d.estado, d.duracion_min, d.cierre_manual), ("terminado", 90, True))
+        self.assertEqual(f"{timezone.localtime(d.hora_inicio):%H:%M}-{timezone.localtime(d.hora_termino):%H:%M}",
+                         "10:15-11:45")
         self.assertIn("Se cortó la luz", d.motivo_cierre)
         self.assertIn(self.pelu.nombre_corto, d.motivo_cierre)
         self.assertEqual(d.ficha.estado_id, "en_atencion")
@@ -171,32 +175,49 @@ class TiempoManualTests(Base):
         p = f"t{d.pk}-"
         r = self.client.post(reverse("fichas:tiempo_manual", args=[d.pk]), {
             p + "hora_inicio": (timezone.localtime() - timedelta(hours=3)).strftime("%Y-%m-%dT%H:%M"),
-            p + "horas": 1, p + "minutos": 0, p + "motivo": ""}, follow=True)
+            p + "hora_termino": (timezone.localtime() - timedelta(hours=2)).strftime("%H:%M"),
+            p + "motivo": ""}, follow=True)
         self.assertContains(r, '<i data-lucide="circle-alert"></i><span>Revisa los campos marcados.</span>')
         self.assertContains(r, "campo-error")
         self.assertNotContains(r, "Revisa el registro manual")
         d.refresh_from_db()
         self.assertEqual(d.estado, "pendiente")
 
+    def test_termino_antes_del_inicio_marca_error(self):
+        d = self.nuevo_servicio()
+        self.entrar(self.pelu)
+        p = f"t{d.pk}-"
+        inicio = (timezone.localtime() - timedelta(days=1)).replace(hour=15, minute=0)
+        r = self.client.post(reverse("fichas:tiempo_manual", args=[d.pk]), {
+            p + "hora_inicio": inicio.strftime("%Y-%m-%dT%H:%M"), p + "hora_termino": "14:30",
+            p + "motivo": "Anotado en papel"}, follow=True)
+        self.assertContains(r, "Debe ser posterior a la hora de inicio.")
+        d.refresh_from_db()
+        self.assertEqual(d.estado, "pendiente")
+
     def test_sirve_para_un_servicio_en_proceso(self):
         d = self.nuevo_servicio()
         fs.iniciar_servicio(d, self.pelu)
-        fs.registrar_tiempo_manual(d, self.admin, d.hora_inicio - timedelta(hours=2), 120, "Olvidó terminarlo")
+        inicio = d.hora_inicio - timedelta(hours=2)
+        fs.registrar_tiempo_manual(d, self.admin, inicio, inicio + timedelta(minutes=120), "Olvidó terminarlo")
         self.assertEqual((d.estado, d.duracion_min), ("terminado", 120))
 
     def test_reglas(self):
         d = self.nuevo_servicio()
         hace_3h = timezone.now() - timedelta(hours=3)
+        mas_1h = hace_3h + timedelta(hours=1)
         otro = Usuario.objects.get(run="17777777")
         with self.assertRaises(PermissionDenied):  # otro peluquero sin privilegio
-            fs.registrar_tiempo_manual(d, otro, hace_3h, 60, "Luz")
+            fs.registrar_tiempo_manual(d, otro, hace_3h, mas_1h, "Luz")
         with self.assertRaises(ValidationError):  # sin motivo
-            fs.registrar_tiempo_manual(d, self.pelu, hace_3h, 60, "  ")
+            fs.registrar_tiempo_manual(d, self.pelu, hace_3h, mas_1h, "  ")
         with self.assertRaises(ValidationError):  # terminaría en el futuro
-            fs.registrar_tiempo_manual(d, self.pelu, hace_3h, 240, "Luz")
-        fs.registrar_tiempo_manual(d, self.pelu, hace_3h, 60, "Luz")
+            fs.registrar_tiempo_manual(d, self.pelu, hace_3h, hace_3h + timedelta(hours=4), "Luz")
+        with self.assertRaises(ValidationError):  # término antes del inicio
+            fs.registrar_tiempo_manual(d, self.pelu, hace_3h, hace_3h - timedelta(minutes=30), "Luz")
+        fs.registrar_tiempo_manual(d, self.pelu, hace_3h, mas_1h, "Luz")
         with self.assertRaises(ValidationError):  # ya está terminado
-            fs.registrar_tiempo_manual(d, self.pelu, hace_3h, 60, "Luz")
+            fs.registrar_tiempo_manual(d, self.pelu, hace_3h, mas_1h, "Luz")
 
 
 class FichaAtrasadaTests(Base):
@@ -222,7 +243,7 @@ class FichaAtrasadaTests(Base):
         self.assertContains(r, "Registro atrasado")
         self.assertNotContains(r, "Iniciar servicio")
         self.assertContains(r, self.cuando.strftime("%Y-%m-%dT%H:%M"))  # el tiempo manual sugiere la hora real
-        fs.registrar_tiempo_manual(d, self.admin, self.cuando, 45, "Registro atrasado")
+        fs.registrar_tiempo_manual(d, self.admin, self.cuando, self.cuando + timedelta(minutes=45), "Registro atrasado")
         fs.cerrar_ficha(ficha, self.admin)
         ficha.refresh_from_db()
         self.assertEqual(ficha.fecha_hora_termino, self.cuando + timedelta(minutes=45))
@@ -246,9 +267,11 @@ class FichaAtrasadaTests(Base):
         ficha = fs.abrir_ficha(self.admin, self.cliente, fecha_hora_inicio=self.cuando, motivo_atraso="x")
         d = fs.agregar_servicio(ficha, self.corte, self.pelu, "basico", self.admin)
         with self.assertRaises(ValidationError):  # antes de la hora de la ficha
-            fs.registrar_tiempo_manual(d, self.admin, self.cuando - timedelta(hours=1), 30, "x")
+            fs.registrar_tiempo_manual(d, self.admin, self.cuando - timedelta(hours=1),
+                                       self.cuando - timedelta(minutes=30), "x")
         with self.assertRaises(ValidationError):  # otro día
-            fs.registrar_tiempo_manual(d, self.admin, self.cuando + timedelta(days=1), 30, "x")
+            otro_dia = self.cuando + timedelta(days=1)
+            fs.registrar_tiempo_manual(d, self.admin, otro_dia, otro_dia + timedelta(minutes=30), "x")
         from core.models import MetaMensual
         MetaMensual.objects.update_or_create(peluquero=self.pelu, mes=self.cuando.month, anio=self.cuando.year,
                                              defaults={"meta_cliente": 10, "cerrada": True})

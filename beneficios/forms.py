@@ -59,7 +59,7 @@ class PromocionForm(ModelFormEstilo):
         self.fields["nombre"].widget.attrs.update(col(8))
         self.fields["precio"].widget.attrs.update(col(4))
         actuales = list(self.instance.servicios.all()) if self.instance.pk else []
-        servicios = Servicio.objects.filter(activo=True)
+        servicios = Servicio.objects.filter(activo=True).select_related("tipo")
         for i in range(self.FILAS):
             ps = actuales[i] if i < len(actuales) else None
             self.fields[f"servicio_{i}"] = forms.ModelChoiceField(

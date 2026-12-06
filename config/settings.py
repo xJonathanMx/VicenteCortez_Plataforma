@@ -36,6 +36,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "django.contrib.humanize",
+    "debug_toolbar",
 ]
 
 MIDDLEWARE = [
@@ -47,6 +48,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "debug_toolbar.middleware.DebugToolbarMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -164,3 +166,7 @@ LOGGING = {
 
 # Los comentarios de tablas/columnas se aplican en Postgres (Supabase); SQLite no los soporta.
 SILENCED_SYSTEM_CHECKS = ["fields.W163", "models.W046"]
+
+
+#Modificación benja 
+INTERNAL_IPS = ["127.0.0.1"]

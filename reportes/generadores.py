@@ -116,7 +116,7 @@ def r_recordatorios(f):
         filas.append([canal, total, ok, total - ok, f"{pct(ok, total)}%"])
     total, ok = qs.count(), qs.filter(exitoso=True).count()
     return {"columnas": ["Canal", "Intentos", "Entregados", "Fallidos", "Tasa de entrega"], "filas": filas,
-            "resumen": [("Tasa de entrega total", f"{pct(ok, total)}%"), ("Objetivo", "95%")]}
+            "resumen": [("Tasa de entrega total", f"{pct(ok, total)}%"), ("Objetivo", "90%")]}
 
 
 def r_valoraciones(f):

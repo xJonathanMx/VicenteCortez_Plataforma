@@ -4,7 +4,9 @@ Configuración del proyecto Vicente Cortez — Ficha digital.
 Las credenciales se leen desde variables de entorno (archivo .env), nunca
 desde el código (RNF Seguridad-02). Sin DATABASE_URL se usa SQLite local.
 """
+import importlib.util
 import os
+import sys
 from pathlib import Path
 
 import dj_database_url
@@ -36,7 +38,6 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "django.contrib.humanize",
-    "debug_toolbar",
 ]
 
 MIDDLEWARE = [
@@ -48,7 +49,6 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
-    "debug_toolbar.middleware.DebugToolbarMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -168,5 +168,12 @@ LOGGING = {
 SILENCED_SYSTEM_CHECKS = ["fields.W163", "models.W046"]
 
 
-#Modificación benja 
-INTERNAL_IPS = ["127.0.0.1"]
+# Django Debug Toolbar: solo en desarrollo, si está instalado y fuera de las pruebas.
+# No va en requirements.txt, así que en Docker y producción nunca se carga.
+# Para usarla en local: pip install django-debug-toolbar
+DEBUG_TOOLBAR = (DEBUG and "test" not in sys.argv
+                 and importlib.util.find_spec("debug_toolbar") is not None)
+if DEBUG_TOOLBAR:
+    INSTALLED_APPS.append("debug_toolbar")
+    MIDDLEWARE.append("debug_toolbar.middleware.DebugToolbarMiddleware")
+    INTERNAL_IPS = ["127.0.0.1"]

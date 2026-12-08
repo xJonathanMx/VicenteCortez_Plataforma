@@ -66,4 +66,5 @@ def navegacion(request):
         ctx["menu_admin"] = _items(request.user, MENU_ADMIN, ruta)
         _marcar_activo(ctx["menu_principal"] + ctx["menu_admin"], ruta)
         ctx["ajustes_activo"] = ruta.startswith("/ajustes")
+        ctx["ingreso_rapido"] = settings.INGRESO_RAPIDO  # PROVISIONAL (presentación)
     return ctx

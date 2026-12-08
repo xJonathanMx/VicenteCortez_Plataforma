@@ -43,6 +43,13 @@
         {% endfor %}
       {% endif %}
       <a class="nav-item{% if ajustes_activo %} activo{% endif %}" href="{% url 'ajustes' %}"><i data-lucide="settings"></i>Ajustes</a>
+      {# PROVISIONAL (presentación): ingreso rápido por rol. Quitar antes de producción. #}
+      {% if ingreso_rapido %}
+        <div class="nav-grupo">Ingreso rápido</div>
+        <form method="post" action="{% url 'ingreso_rapido' 'administrador' %}">{% csrf_token %}<button class="nav-item" type="submit"><i data-lucide="shield"></i>Administrador</button></form>
+        <form method="post" action="{% url 'ingreso_rapido' 'recepcion' %}">{% csrf_token %}<button class="nav-item" type="submit"><i data-lucide="bell"></i>Recepción</button></form>
+        <form method="post" action="{% url 'ingreso_rapido' 'peluquero' %}">{% csrf_token %}<button class="nav-item" type="submit"><i data-lucide="scissors"></i>Peluquero</button></form>
+      {% endif %}
     </nav>
     <div class="perfil">
       <div class="avatar">{{ user.inicial }}</div>

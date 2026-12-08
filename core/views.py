@@ -30,11 +30,6 @@ class Login(auth_views.LoginView):
     authentication_form = LoginForm
     redirect_authenticated_user = True
 
-    def get_context_data(self, **kwargs):
-        ctx = super().get_context_data(**kwargs)
-        ctx["ingreso_rapido"] = settings.INGRESO_RAPIDO
-        return ctx
-
 
 # PROVISIONAL (presentación): entra como el primer usuario activo del rol elegido. Quitar antes de producción.
 ROLES_INGRESO_RAPIDO = ("administrador", "recepcion", "peluquero")

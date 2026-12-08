@@ -677,8 +677,9 @@ class DetalleAtencionServicio(Auditado):
 
     @property
     def excedido(self):
-        """RF-ES-06: abierto por más tiempo del estimado."""
-        return self.estado == "en_proceso" and (self.duracion_min or 0) > self.servicio.tiempo_estimado
+        """RF-ES-06: abierto por más tiempo del estimado (sin estimado, como los adicionales de 0 min, no aplica)."""
+        estimado = self.servicio.tiempo_estimado
+        return self.estado == "en_proceso" and bool(estimado) and (self.duracion_min or 0) > estimado
 
     @property
     def es_multisesion(self):

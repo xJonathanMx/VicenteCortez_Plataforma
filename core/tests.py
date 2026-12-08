@@ -351,6 +351,17 @@ class FichaTests(Base):
         fs.cerrar_ficha(ficha, self.pelu)
         self.assertEqual(list(ficha.valoraciones.values_list("tipo", flat=True)), ["dia_siguiente"])
 
+    def test_excedido_respeta_estimado_y_omite_cero(self):
+        ficha, d = self.nueva_ficha("Corte tradicional")
+        fs.iniciar_servicio(d, self.pelu)
+        d.hora_inicio = timezone.now() - timedelta(minutes=d.servicio.tiempo_estimado + 5)
+        self.assertTrue(d.excedido)
+        d.hora_inicio = timezone.now() - timedelta(minutes=d.servicio.tiempo_estimado - 5)
+        self.assertFalse(d.excedido)
+        d.servicio.tiempo_estimado = 0  # adicional sin duración propia (p. ej. INOA): nunca excede
+        d.hora_inicio = timezone.now() - timedelta(minutes=30)
+        self.assertFalse(d.excedido)
+
     def test_tratamiento_dos_valoraciones(self):
         ficha, d = self.nueva_ficha("Balayage")
         fs.iniciar_servicio(d, self.pelu)

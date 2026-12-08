@@ -104,6 +104,7 @@ a { color: var(--tinta); }
 .nav-item:hover { background: var(--hover); color: var(--tinta); }
 .nav-item.activo { background: var(--tinta); color: var(--sobre-tinta); box-shadow: 4px 6px 14px var(--sombra-acento); }
 .nav-item.activo svg { color: var(--sobre-tinta); }
+button.nav-item { width: 100%; background: none; border: 0; text-align: left; }
 
 .perfil {
   display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 20px; box-shadow: var(--hundido-s);
